@@ -1,0 +1,489 @@
+%======================================================================
+%  UPES  |  School of Computer Science  |  Mid-Sem Assignment Report
+%  Template for Design and Analysis of Algorithms (CSEG3053)
+%  Student: Sparsh Srivastava | SAP ID: 590022251 | Batch: B17
+%======================================================================
+\documentclass[11pt,a4paper]{article}
+
+%---------------- Packages ----------------
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{qrcode}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{upesnavy}{HTML}{1F3864}
+\definecolor{guide}{HTML}{EAF1FB}
+\definecolor{codebg}{HTML}{F7F7F7}
+
+%================ YOUR DETAILS ================
+\newcommand{\studentname}{Sparsh Srivastava}
+\newcommand{\sapid}{590022251}
+\newcommand{\batch}{B17}
+\newcommand{\course}{Design and Analysis of Algorithms (CSEG3053)}
+\newcommand{\topic}{Travelling Salesman Problem using Dynamic Programming}
+\newcommand{\animationlink}{https://github.com/SPARSHsrihero1/Salesman-assignment}
+\newcommand{\submissiondate}{\today}
+%==============================================
+
+\newif\ifshowguidance
+\showguidancefalse
+
+\newtcolorbox{guidancebox}{colback=guide,colframe=upesnavy!60,
+  fonttitle=\bfseries\small,title=Guidance (delete or hide before submitting),
+  fontupper=\small,boxrule=0.5pt,arc=2pt}
+\newcommand{\frameimg}[1]{\IfFileExists{#1}{\includegraphics[width=\linewidth]{#1}}%
+  {\fbox{\parbox[c][0.7\linewidth][c]{0.92\linewidth}{\centering\small\color{gray}add\\\texttt{#1}}}}}
+\newcommand{\guidance}[1]{\ifshowguidance\begin{guidancebox}#1\end{guidancebox}\fi}
+
+\newtcolorbox{keyidea}{colback=upesnavy!4,colframe=upesnavy,
+  fonttitle=\bfseries,title=Key Idea,boxrule=0.6pt,arc=2pt}
+
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{codebg},
+  frame=single,rulecolor=\color{gray!40},breaklines=true,
+  numbers=left,numberstyle=\tiny\color{gray},keywordstyle=\color{upesnavy}\bfseries,
+  commentstyle=\color{gray}\itshape,showstringspaces=false}
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small\textcolor{upesnavy}{\topic}}
+\rhead{\small\studentname\ (\sapid)}
+\cfoot{\small\thepage}
+\setlength{\headheight}{14pt}
+
+%======================================================================
+\begin{document}
+
+%======================== TITLE PAGE ========================
+\begin{titlepage}
+\centering
+{\large\textsc{UPES, Dehradun}\par}
+{\normalsize School of Computer Science $\cdot$ Artificial Intelligence Cluster\par}
+\vspace{2.2cm}
+{\color{upesnavy}\rule{\linewidth}{1.2pt}\par}
+\vspace{0.6cm}
+{\Huge\bfseries\color{upesnavy}\topic\par}
+\vspace{0.4cm}
+{\Large End-Semester Assignment Report\par}
+\vspace{0.6cm}
+{\color{upesnavy}\rule{\linewidth}{1.2pt}\par}
+\vspace{2cm}
+\begin{tabular}{rl}
+\textbf{Course:}          & \course \\[3pt]
+\textbf{Student:}         & \studentname \\[3pt]
+\textbf{SAP ID:}          & \sapid \\[3pt]
+\textbf{Batch:}           & \batch \\[3pt]
+\textbf{Submitted to:}    & Kunwar Siddharth, Assistant Professor \\[3pt]
+\textbf{Date:}            & \submissiondate \\
+\end{tabular}
+\vfill
+\begin{tabular}{c}
+\qrcode[height=2.4cm]{\animationlink}\\[4pt]
+\small Scan to open the animation / code
+\end{tabular}
+\end{titlepage}
+
+%======================== ABSTRACT ========================
+\begin{abstract}
+In this assignment, I study the Travelling Salesman Problem (TSP) and how Dynamic
+Programming (the Held-Karp algorithm) solves it far more efficiently than brute-force
+enumeration. Checking every permutation takes $O(n!)$ time, which becomes unusable
+even for 15 cities. By noticing that many partial routes end at the same city after
+visiting the exact same subset of cities, we can store intermediate results in a
+bitmask DP table and reduce the time complexity to $O(n^2 2^n)$. I derive the
+Held-Karp recurrence relation, trace a complete 4-city numerical example step by
+step, and compare the growth rates of brute force versus Dynamic Programming. I also
+built an interactive Python animation using Matplotlib that visualizes the graph and
+fills the bitmask DP table one state at a time.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%======================== 1 INTRODUCTION ========================
+\section{Introduction}
+
+The Travelling Salesman Problem (TSP) is one of the most well-known optimization
+problems in computer science and operations research~\cite{cormen2022}. Given a list
+of $n$ cities and the travel cost (or distance) between every pair of cities, the goal
+is to find the shortest possible closed tour that starts at a home city, visits every
+other city exactly once, and returns to the starting city. In graph theory terms,
+we are looking for a minimum-weight Hamiltonian cycle in a complete weighted graph.
+
+TSP is NP-hard, meaning no polynomial-time exact algorithm is known for it. A naive
+brute-force approach tries all $(n-1)!$ possible orderings of the remaining $n-1$
+cities. For $n = 20$, $(19!) \approx 1.2 \times 10^{17}$, which would take years on a
+standard computer. In 1962, Michael Held and Richard Karp~\cite{held1962} showed how
+Dynamic Programming can cut this factorial explosion down to $O(n^2 2^n)$ by reusing
+solutions to overlapping subproblems.
+
+%======================== 2 INTUITION ========================
+\section{Intuition and Core Idea}
+
+\begin{keyidea}
+When building a tour from city $0$, the remaining optimal path does not depend on the
+exact order in which earlier cities were visited. It only depends on two things:
+which subset $S$ of cities has already been visited, and which city $u \in S$ we are
+currently standing at.
+\end{keyidea}
+
+Suppose we are trying to visit cities $\{0, 1, 2, 3, 4\}$ starting from $0$, and we
+have already visited $\{0, 1, 2, 3\}$ and ended up at city $3$. There are two ways to
+get to city $3$ using those cities: $0 \to 1 \to 2 \to 3$ or $0 \to 2 \to 1 \to 3$.
+Whichever of those two prefixes is shorter is the only one we ever need to remember
+when deciding how to continue to city $4$. Storing the minimum cost for each pair
+$(S, u)$ avoids re-computing the same prefix paths over and over again.
+
+Figure~\ref{fig:intuition} shows how multiple permutations merge into the same DP
+state $(S, u)$, which is where Dynamic Programming gets its speedup over brute force.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=10mm and 18mm,
+  box/.style={draw=upesnavy,rounded corners=4pt,fill=upesnavy!8,
+              minimum width=34mm,minimum height=8mm,font=\small,align=center},
+  arr/.style={-Stealth,thick,upesnavy}]
+
+\node[box,fill=gray!15] (p1) {$0 \to 1 \to 2 \to 3$};
+\node[box,fill=gray!15,below=6mm of p1] (p2) {$0 \to 2 \to 1 \to 3$};
+\node[box,fill=orange!15,right=22mm of $(p1)!0.5!(p2)$] (state)
+  {\textbf{DP State}\\$S=\{0,1,2,3\},\; u=3$};
+\node[box,fill=green!12,right=20mm of state] (next)
+  {Extend to $4$\\$\min(\text{cost}) + d(3,4)$};
+
+\draw[arr] (p1.east) -- (state.west);
+\draw[arr] (p2.east) -- (state.west);
+\draw[arr] (state.east) -- (next.west);
+\end{tikzpicture}
+\caption{Overlapping subproblems in TSP. Both prefix routes visit the same subset
+$S=\{0,1,2,3\}$ and end at city $3$, so they collapse into a single DP state.}
+\label{fig:intuition}
+\end{figure}
+
+%======================== 3 MATHEMATICS ========================
+\section{Mathematical Formulation}
+
+Let $G = (V, E)$ be a complete directed (or undirected) weighted graph with
+$V = \{0, 1, \dots, n-1\}$ and distance matrix $d[u][v]$ representing the cost of
+travelling from city $u$ to city $v$. Without loss of generality, we fix city $0$ as
+the starting and ending point of the tour.
+
+\subsection{DP State Definition}
+For any subset $S \subseteq V$ containing city $0$ and any city $u \in S$ with $u \neq 0$,
+let $\mathrm{dp}[S][u]$ be the minimum cost of a simple path that starts at city $0$,
+visits every city in $S$ exactly once, and ends at city $u$.
+
+\subsection{Base Cases and Recurrence Relation}
+When $S$ contains only the start city $0$ and one other city $i$:
+\begin{equation}
+  \mathrm{dp}[\{0, i\}][i] = d[0][i] \quad \text{for all } i \in \{1, \dots, n-1\}
+  \label{eq:base}
+\end{equation}
+
+For any larger subset $S$ with $|S| \geq 3$ and any $u \in S \setminus \{0\}$, the
+city visited immediately before $u$ must be some $v \in S \setminus \{0, u\}$. Thus:
+\begin{equation}
+  \mathrm{dp}[S][u] = \min_{v \in S \setminus \{0, u\}} \Big( \mathrm{dp}[S \setminus \{u\}][v] + d[v][u] \Big)
+  \label{eq:recurrence}
+\end{equation}
+
+Once all states for $S = V$ (all cities visited) are computed, we close the tour by
+returning from the last city $u$ back to city $0$:
+\begin{equation}
+  \mathrm{OPT} = \min_{u \in \{1, \dots, n-1\}} \Big( \mathrm{dp}[V][u] + d[u][0] \Big)
+  \label{eq:opt}
+\end{equation}
+
+In code, the subset $S$ is represented compactly as an $n$-bit integer \emph{bitmask},
+where bit $i$ is $1$ if city $i \in S$ and $0$ otherwise~\cite{horowitz1998}.
+
+\subsection{Growth Rate Comparison}
+Figure~\ref{fig:growth} compares the number of operations required by Brute Force
+$(n-1)!$ against Held-Karp Dynamic Programming $n^2 2^n$ on a logarithmic scale.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.75\linewidth,height=5.8cm,
+  ymode=log,
+  xlabel={Number of cities $n$},
+  ylabel={Operations (log scale)},
+  legend pos=north west,
+  grid=major,grid style={gray!20},
+  xtick={4,6,8,10,12,14}]
+\addplot[red!75!black,thick,mark=*] coordinates {
+  (4,6) (5,24) (6,120) (7,720) (8,5040) (9,40320) (10,362880) (11,3628800) (12,39916800)
+};
+\addlegendentry{Brute Force: $(n-1)!$}
+\addplot[upesnavy,thick,mark=square*] coordinates {
+  (4,256) (5,800) (6,2304) (7,6272) (8,16384) (9,41472) (10,102400) (11,247808) (12,589824)
+};
+\addlegendentry{Held-Karp DP: $n^2 2^n$}
+\end{axis}
+\end{tikzpicture}
+\caption{Log-scale comparison of Brute Force $(n-1)!$ versus Held-Karp DP $n^2 2^n$.
+By $n=12$, Dynamic Programming is nearly 68 times faster than Brute Force, and the gap
+grows rapidly for larger $n$.}
+\label{fig:growth}
+\end{figure}
+
+%======================== 4 ALGORITHM ========================
+\section{Algorithm / Procedure}
+
+The bottom-up Held-Karp algorithm iterates over subsets in increasing order of size
+(or increasing bitmask value, since $S \setminus \{u\} < S$ as an integer).
+
+\begin{algorithm}[H]
+\caption{HeldKarpTSP($d$, $n$)}
+\KwIn{Distance matrix $d[0\ldots n{-}1][0\ldots n{-}1]$, number of cities $n$}
+\KwOut{Minimum tour cost $\mathrm{OPT}$}
+Initialise $\mathrm{dp}[\mathit{mask}][u] \leftarrow \infty$ for all $\mathit{mask} \in [0, 2^n{-}1],\; u \in [0, n{-}1]$\;
+\For{$i \leftarrow 1$ \KwTo $n-1$}{
+  $\mathrm{dp}[1 \mid (1 \ll i)][i] \leftarrow d[0][i]$ \tcp*{Base cases}
+}
+\For{$\mathit{mask} \leftarrow 1$ \KwTo $2^n - 1$}{
+  \If{$(\mathit{mask} \mathbin{\&} 1) = 0$}{\textbf{continue}\;} \tcp*{Subset must include start city 0}
+  \For{$u \leftarrow 1$ \KwTo $n-1$}{
+    \If{$(\mathit{mask} \mathbin{\&} (1 \ll u)) = 0$}{\textbf{continue}\;}
+    $\mathit{prev} \leftarrow \mathit{mask} \oplus (1 \ll u)$\;
+    \For{$v \leftarrow 1$ \KwTo $n-1$}{
+      \If{$(\mathit{prev} \mathbin{\&} (1 \ll v)) \neq 0$}{
+        $\mathrm{dp}[\mathit{mask}][u] \leftarrow \min\bigl(\mathrm{dp}[\mathit{mask}][u],\; \mathrm{dp}[\mathit{prev}][v] + d[v][u]\bigr)$\;
+      }
+    }
+  }
+}
+$\mathit{full} \leftarrow (1 \ll n) - 1$\;
+\Return $\min_{u=1}^{n-1} \bigl(\mathrm{dp}[\mathit{full}][u] + d[u][0]\bigr)$\;
+\end{algorithm}
+
+Core Python implementation excerpt (the full interactive code is in the repository):
+\begin{lstlisting}[language=Python]
+full_mask = (1 << n) - 1
+for mask in range(1, 1 << n):
+    if not (mask & 1):
+        continue
+    for u in range(1, n):
+        if not (mask & (1 << u)):
+            continue
+        prev = mask ^ (1 << u)
+        for v in range(1, n):
+            if prev & (1 << v):
+                dp[mask][u] = min(dp[mask][u], dp[prev][v] + dist[v][u])
+\end{lstlisting}
+
+%======================== 5 WORKED EXAMPLE ========================
+\section{Worked Example (Step by Step)}
+
+Consider a 4-city graph with cities $\{0, 1, 2, 3\}$ and the symmetric cost matrix:
+\[
+D = \begin{pmatrix}
+0 & 10 & 15 & 20 \\
+10 & 0 & 35 & 25 \\
+15 & 35 & 0 & 30 \\
+20 & 25 & 30 & 0
+\end{pmatrix}
+\]
+
+Figure~\ref{fig:worked_graph} shows the complete weighted graph along with the
+optimal tour discovered at the end of the DP trace.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=28mm,
+  city/.style={circle,draw=upesnavy,fill=upesnavy!12,thick,minimum size=9mm,font=\bfseries},
+  opt/.style={thick,green!55!black,line width=2pt},
+  norm/.style={thick,gray!60}]
+\node[city,fill=red!18] (c0) at (0,2.6) {0};
+\node[city]             (c1) at (3.6,2.6) {1};
+\node[city]             (c2) at (0,0) {2};
+\node[city]             (c3) at (3.6,0) {3};
+
+\draw[opt]  (c0) -- node[above,font=\small\bfseries]{10} (c1);
+\draw[opt]  (c1) -- node[right,font=\small\bfseries]{25} (c3);
+\draw[opt]  (c3) -- node[below,font=\small\bfseries]{30} (c2);
+\draw[opt]  (c2) -- node[left,font=\small\bfseries]{15}  (c0);
+\draw[norm] (c0) -- node[pos=0.3,above right,font=\footnotesize]{20} (c3);
+\draw[norm] (c1) -- node[pos=0.3,above left,font=\footnotesize]{35}  (c2);
+\end{tikzpicture}
+\caption{The 4-city worked example graph. Green edges highlight the optimal tour
+$0 \to 1 \to 3 \to 2 \to 0$ with total cost $10 + 25 + 30 + 15 = 80$.}
+\label{fig:worked_graph}
+\end{figure}
+
+Table~\ref{tab:trace} traces every DP state computed by Equations~\eqref{eq:base}--\eqref{eq:opt}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}clll@{}}
+\toprule
+\textbf{Subset $S$} & \textbf{Last $u$} & \textbf{Calculation} & \textbf{$\mathrm{dp}[S][u]$} \\
+\midrule
+$\{0,1\}$ & 1 & $d[0][1]$ & 10 \\
+$\{0,2\}$ & 2 & $d[0][2]$ & 15 \\
+$\{0,3\}$ & 3 & $d[0][3]$ & 20 \\
+\midrule
+$\{0,1,2\}$ & 1 & $\mathrm{dp}[\{0,2\}][2]+d[2][1] = 15+35$ & 50 \\
+$\{0,1,2\}$ & 2 & $\mathrm{dp}[\{0,1\}][1]+d[1][2] = 10+35$ & 45 \\
+$\{0,1,3\}$ & 1 & $\mathrm{dp}[\{0,3\}][3]+d[3][1] = 20+25$ & 45 \\
+$\{0,1,3\}$ & 3 & $\mathrm{dp}[\{0,1\}][1]+d[1][3] = 10+25$ & 35 \\
+$\{0,2,3\}$ & 2 & $\mathrm{dp}[\{0,3\}][3]+d[3][2] = 20+30$ & 50 \\
+$\{0,2,3\}$ & 3 & $\mathrm{dp}[\{0,2\}][2]+d[2][3] = 15+30$ & 45 \\
+\midrule
+$\{0,1,2,3\}$ & 1 & $\min(50+35,\; 45+25) = \min(85, 70)$ & 70 \\
+$\{0,1,2,3\}$ & 2 & $\min(45+35,\; 35+30) = \min(80, 65)$ & 65 \\
+$\{0,1,2,3\}$ & 3 & $\min(50+25,\; 45+30) = \min(75, 75)$ & 75 \\
+\bottomrule
+\end{tabular}
+\caption{Complete Held-Karp DP table trace for the 4-city example.}
+\label{tab:trace}
+\end{table}
+
+\textbf{Closing the tour:}
+\begin{itemize}
+  \item End at 1: $\mathrm{dp}[V][1] + d[1][0] = 70 + 10 = 80$
+  \item End at 2: $\mathrm{dp}[V][2] + d[2][0] = 65 + 15 = 80$
+  \item End at 3: $\mathrm{dp}[V][3] + d[3][0] = 75 + 20 = 95$
+\end{itemize}
+Thus, $\mathrm{OPT} = \mathbf{80}$, achieved by the tour $0 \to 1 \to 3 \to 2 \to 0$
+(and its reverse $0 \to 2 \to 3 \to 1 \to 0$).
+
+%======================== 6 ANIMATION ========================
+\section{Animation / Software Demonstration}
+
+To make the bitmask transitions easier to follow, I built an interactive visualization
+in Python using Matplotlib.
+
+\textbf{Tool used:} Python 3, \texttt{matplotlib} (widgets and patches)\\
+\textbf{Repository link:} \url{\animationlink}\\
+\textbf{How to run:}
+\begin{enumerate}
+  \item Install dependencies: \texttt{pip install -r requirements.txt}
+  \item Run the script: \texttt{python animation.py}
+\end{enumerate}
+\textbf{Controls available to the user:}
+\begin{itemize}
+  \item \textbf{Next / Prev / Reset buttons}: Step through each DP state one calculation at a time.
+  \item \textbf{4-City (Classic) / 5-City (Extended) radio buttons}: Switch between two different sample graphs.
+\end{itemize}
+
+Figure~\ref{fig:frames} shows four key stages of the animation from initialization
+to the final optimal tour.
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.48\linewidth}\frameimg{figures/frame1.png}
+  \caption{Initial state with start city 0}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\frameimg{figures/frame2.png}
+  \caption{Base cases populated}\end{subfigure}\\[6pt]
+\begin{subfigure}{0.48\linewidth}\frameimg{figures/frame3.png}
+  \caption{Computing subset $\{0,1,2,3\}$}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\frameimg{figures/frame4.png}
+  \caption{Final optimal tour highlighted}\end{subfigure}
+\caption{Key frames from the Held-Karp TSP animation. The left panel shows the
+weighted city graph and active partial path, while the right panel updates the
+bitmask DP table live.}
+\label{fig:frames}
+\end{figure}
+
+%======================== 7 ANALYSIS ========================
+\section{Analysis}
+
+\subsection{Time and Space Complexity}
+\begin{itemize}
+  \item \textbf{Time Complexity:} There are $2^{n-1}$ subsets containing city $0$ and
+        $n-1$ choices for the last city $u$, giving $O(n \cdot 2^n)$ DP states. For
+        each state, we loop over up to $n-1$ possible previous cities $v$. Therefore,
+        the total time complexity is:
+        \[
+          T(n) = O(n^2 \cdot 2^n)
+        \]
+  \item \textbf{Space Complexity:} Storing the 2D table $\mathrm{dp}[\mathit{mask}][u]$
+        requires $O(n \cdot 2^n)$ memory.
+\end{itemize}
+
+\subsection{Strengths, Limitations, and Comparison}
+Table~\ref{tab:compare} compares Held-Karp Dynamic Programming against Brute Force
+and Greedy Nearest Neighbor.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Criterion} & \textbf{Brute Force} & \textbf{Held-Karp DP} & \textbf{Greedy Nearest Neighbor} \\
+\midrule
+Time complexity    & $O(n!)$              & $O(n^2 2^n)$          & $O(n^2)$ \\
+Space complexity   & $O(n)$               & $O(n 2^n)$            & $O(n)$ \\
+Optimality         & Exact                & Exact                 & Approximate (can fail) \\
+Practical limit    & $n \leq 11$          & $n \leq 22$           & $n > 10{,}000$ \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of exact and heuristic approaches to the Travelling Salesman Problem.}
+\label{tab:compare}
+\end{table}
+
+\textbf{Strengths:} Guarantees the exact global minimum while eliminating factorial
+redundancy. \textbf{Limitations:} Exponential memory $O(n 2^n)$ becomes a bottleneck
+beyond $n \approx 22$ cities, where Branch-and-Bound or approximation heuristics are
+preferred~\cite{kleinberg2006}.
+
+%======================== 8 APPLICATIONS ========================
+\section{Applications}
+
+\textbf{1. Logistics and last-mile delivery routing.}
+Courier companies and e-commerce warehouses solve variants of TSP daily to minimize
+fuel consumption and delivery time across fixed stop lists.
+
+\textbf{2. PCB drilling and CNC machining.}
+In electronics manufacturing, a robotic drill must punch hundreds of holes on a
+circuit board. Treating each hole as a city minimizes the idle travel time of the
+drill head between holes.
+
+\textbf{3. DNA sequencing and genome assembly.}
+In bioinformatics, ordering overlapping DNA fragments to reconstruct a genome can be
+formulated as a shortest-path TSP problem where edge weights represent overlap
+penalties.
+
+%======================== 9 CONCLUSION ========================
+\section{Conclusion}
+
+The Travelling Salesman Problem shows how Dynamic Programming can turn an intractable
+$O(n!)$ search into a structured $O(n^2 2^n)$ computation by exploiting optimal
+substructure. Although $O(n^2 2^n)$ is still exponential, it extends the range of
+exactly solvable instances from roughly 10 cities to over 20 cities. Building the
+interactive animation made it much clearer how bitmasks represent subsets cleanly and
+how multiple permutation paths collapse into a single DP state. For future work, I
+would like to explore how Branch-and-Bound with reduced cost matrices compares to
+Held-Karp on sparse graphs.
+
+%======================== DECLARATION ========================
+\section*{Declaration of AI Tool Use}
+\addcontentsline{toc}{section}{Declaration of AI Tool Use}
+
+\noindent\textbf{Tools used:} Google Antigravity (AI assistant)\\
+\textbf{Purpose of use:} Assisted with initial LaTeX template setup, TikZ diagram
+syntax, and checking grammar.\\
+\textbf{Estimated share of AI-generated content:} Approximately 15\% of total assignment effort.\\[4pt]
+All mathematical derivations, the 4-city DP trace, complexity analysis, and the
+interactive Python animation (\texttt{animation.py}) were verified and understood by me.\\[14pt]
+Signature: \rule{4cm}{0.4pt} \hfill Date: \rule{3cm}{0.4pt}
+
+%======================== REFERENCES ========================
+\bibliographystyle{ieeetr}
+\bibliography{references}
+
+\end{document}
